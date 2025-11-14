@@ -1,48 +1,59 @@
-import {Student} from "../model/student.js";
+let collection;
 
-const students = new Map();
+export const init = db => collection = db.collection('college');
 
-export const addStudent = ({id, name, password}) => {
-    if (students.has(id)) {
+export const addStudent = async ({id, name, password}) => {
+    const existingStudent = await collection.findOne({_id: id});
+    if (existingStudent) {
         return false;
     }
-    students.set(id, new Student(id, name, password));
+    await collection.insertOne({_id: id, name, password, scores: {}});
     return true;
 }
 
-export const findStudent = (id) =>  students.get(id);
-
-
-export const deleteStudent = (id) => {
-   const student = students.get(id);
-   if (student) {
-       students.delete(id);
-       return student;
-   }
+export const findStudent = async (id) => {
+    return renameId(await collection.findOne({_id: id}));
 }
 
-export const updateStudent = (id, data) => {
-    const student = students.get(id);
-    if (student) {
-        // students.set(id, {...student, ...data});
-        // return students.get(id);
-        Object.assign(student, data);
-        return student;
-    }
+
+export const deleteStudent = async (id) => {
+    return renameId(await collection.findOneAndDelete({_id: id}));
 }
 
-export const addScore = (id, exam, score) => {
-    // TODO: Implement score addition logic
+export const updateStudent = async (id, data) => {
+    return renameId(await collection.findOneAndUpdate(
+            {_id: id},
+            {$set: data},
+            {returnDocument: 'after'}
+        )
+    );
+}
+
+export const addScore = async (id, exam, score) => {
+    return renameId(await collection.findOneAndUpdate(
+            {_id: id},
+            {$set: {[`scores.${exam}`]: score}},
+            {returnDocument: 'after'}
+        )
+    );
 }
 
 export const findByName = (name) => {
-    // TODO: Implement student retrieval by name logic
+    // TODO implement findByName functionality
 }
 
 export const countByNames = (names) => {
-    // TODO: Implement student count by names logic
+    // TODO implement countByNames functionality
 }
 
-export const findByMinScore = (exam, minScore) => {
-    // TODO: Implement student retrieval by minimum score logic
+export const findByMinScore = async (exam, minScore) => {
+    return (await collection.find({[`scores.${exam}`]: {$gte: minScore}}).toArray()).map(renameId);
+}
+
+function renameId(student) {
+    if (student) {
+        student.id = student._id;
+        delete student._id;
+    }
+    return student;
 }
